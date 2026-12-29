@@ -1,0 +1,25 @@
+@startuml
+title Kafka | от источников к потребителям в одном регионе
+[Campaign outbox] --> [campaign.changed.v1]
+[campaign.changed.v1] --> [index-builder / cache-invalidator]
+[index-builder / cache-invalidator] --> [Redis и индекс кампаний]
+[Bidding outbox] --> [bid.reserved.v1]
+[Statistics] --> [ad.impression.v1 / ad.click.v1]
+[Statistics] --> [bid.outcome.v1]
+[bid.reserved.v1] --> [finance-match]
+[ad.impression.v1 / ad.click.v1] --> [finance-match]
+[bid.outcome.v1] --> [finance-match]
+[finance-match] --> [Ledger + outbox]
+[Ledger + outbox] --> [finance.settled.v1]
+[finance.settled.v1] --> [bid-close]
+[bid.outcome.v1] --> [bid-close]
+[finance.settled.v1] --> [reporting]
+[ad.impression.v1 / ad.click.v1] --> [reporting]
+[bid.outcome.v1] --> [reporting]
+database "ClickHouse" as warehouse
+[reporting] --> warehouse
+[ad.impression.v1 / ad.click.v1] --> [raw-archive]
+[raw-archive] --> [Parquet]
+[Parquet] ..> [reporting] : replay
+[finance-match] ..> [processing.dlq.v1] : ошибки схемы
+@enduml

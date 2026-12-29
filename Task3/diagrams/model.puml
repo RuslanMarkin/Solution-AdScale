@@ -1,0 +1,60 @@
+@startuml
+title Владение лимитом и резервирование
+hide circle
+package "Finance" {
+ entity Account {
+ *account_id : UUID
+ approved_micros : bigint
+ currency : char(3)
+ }
+ entity BudgetGrant {
+ *grant_id : UUID
+ account_id : UUID
+ region : text
+ epoch : bigint
+ amount_micros : bigint
+ }
+ entity Charge {
+ *partner_id
+ *bid_id
+ *charge_type
+ grant_id
+ amount_micros
+ }
+ entity Posting {
+ *posting_id
+ charge_key
+ account_id
+ signed_micros
+ }
+}
+package "Bidding" {
+ entity GrantSlice {
+ *grant_id
+ *slice_id
+ available_micros
+ expires_at
+ }
+ entity Decision {
+ *partner_id
+ *request_id
+ response
+ request_digest
+ }
+ entity Reservation {
+ *bid_id
+ imp_id
+ grant_id
+ slice_id
+ amount_micros
+ status
+ }
+}
+Account ||--o{ BudgetGrant
+BudgetGrant ||--o{ Charge
+Charge ||--|{ Posting : debit / credit
+BudgetGrant ..> GrantSlice : allocation via API
+GrantSlice ||--o{ Reservation
+Decision ||--o{ Reservation
+Reservation ..> Charge : bid_id via Kafka
+@enduml
