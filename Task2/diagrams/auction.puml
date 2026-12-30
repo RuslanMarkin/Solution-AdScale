@@ -1,0 +1,41 @@
+@startuml
+title От запроса DSP до проводки
+autonumber
+participant DSP
+participant "Envoy + адаптер" as GW
+participant Bidding as B
+database "Bid DB" as DB
+participant Statistics as S
+queue Kafka as K
+participant Finance as F
+group Фоновая подготовка
+ B -> F : GrantQuota(request_id)
+ F --> B : grant_id, epoch, сумма
+ B -> DB : Установить долю один раз
+end
+DSP -> GW : POST /rtb/v1/bids
+GW -> B : Decide(остаток времени)
+B -> DB : Найти Decision
+alt Повтор
+ DB --> B : Сохранённое решение
+ B --> GW : Прежний результат
+else Нет кандидата или истёк срок
+ B --> GW : no-bid
+else Свежие правила и доступная квота
+ B -> DB : Транзакция решения, резерва и outbox
+ DB --> B : COMMIT
+ B --> GW : bid_id, цена, разметка
+end
+GW --> DSP : 200 / 204
+group Вне дедлайна ставки
+ DB ->> K : bid.reserved через outbox
+ DSP -> S : POST /rtb/v1/events через шлюз
+ S -> K : ad.impression
+ K --> S : Подтверждение ISR
+ S --> DSP : 202
+ K ->> F : Резерв и показ в любом порядке
+ F -> F : Сверить, записать проводки и outbox
+ F ->> K : finance.settled
+ K ->> B : Закрыть резерв
+end
+@enduml

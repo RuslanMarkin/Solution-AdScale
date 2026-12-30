@@ -1,0 +1,32 @@
+@startuml
+title Bidding | путь ставки и обновление проекций
+[Адаптер DSP] as G
+package "Bidding" {
+ [Decide] as D
+ [Индекс кампаний] as I
+ [Правила и оценка] as R
+ [Резервирование] as Q
+ [Сборка ответа] as A
+ [Загрузчик версий] as L
+ [Менеджер квот] as M
+ [Outbox relay] as O
+}
+database "Bid DB" as DB
+database Redis
+queue Kafka
+G --> D : gRPC
+D --> I : фильтры
+I --> R : кандидаты
+R --> Q : цена
+Q --> DB : атомарная запись
+Q --> A : подтверждённый bid
+A --> G : ответ
+Kafka ..> L : изменения
+L ..> [Campaign] : снимок
+L ..> Redis : версии
+L ..> I : замена индекса
+M ..> [Finance] : выдача долей
+M ..> DB : квоты
+DB ..> O : outbox
+O ..> Kafka : резервы
+@enduml
